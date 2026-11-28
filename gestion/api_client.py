@@ -228,6 +228,40 @@ def obtener_posiciones_en_vivo():
     return []
 
 
+def obtener_resumen_telemetria():
+    """Consulta en vivo el Microservicio de Telemetría Inteligente, ETA Dinámico y Detección de Anomalías."""
+    ok, data = _api_request("GET", "telemetria/resumen", use_django_key=False, timeout=2.5)
+    if ok and isinstance(data, dict):
+        return {
+            "online": True,
+            "servicio": data.get("servicio") or "Microservicio de Telemetría Inteligente, ETA Dinámico y Anomalías",
+            "version": data.get("version") or "2.0.0",
+            "status": data.get("status") or "UP",
+            "unidadesAnalizadasEnVivo": int(data.get("unidadesAnalizadasEnVivo") or 0),
+            "velocidadPromedioFlotaKmh": float(data.get("velocidadPromedioFlotaKmh") or 0.0),
+            "factorHoraPuntaTrujillo": float(data.get("factorHoraPuntaTrujillo") or 1.0),
+            "estadoTraficoCorredor": data.get("estadoTraficoCorredor") or "NORMAL",
+            "pulsosProcesadosTotal": int(data.get("pulsosProcesadosTotal") or 0),
+            "anomaliasDetectadasTotal": int(data.get("anomaliasDetectadasTotal") or 0),
+            "demandaParaderos": data.get("demandaParaderos") or [],
+            "ultimasNotificaciones": data.get("ultimasNotificaciones") or [],
+        }
+    return {
+        "online": False,
+        "servicio": "Microservicio de Telemetría Inteligente, ETA Dinámico y Anomalías",
+        "version": "2.0.0",
+        "status": "STANDBY",
+        "unidadesAnalizadasEnVivo": 0,
+        "velocidadPromedioFlotaKmh": 0.0,
+        "factorHoraPuntaTrujillo": 1.0,
+        "estadoTraficoCorredor": "NORMAL",
+        "pulsosProcesadosTotal": 0,
+        "anomaliasDetectadasTotal": 0,
+        "demandaParaderos": [],
+        "ultimasNotificaciones": [],
+    }
+
+
 def actualizar_ocupacion_en_api(unidad_id, ocupacion):
     ok, data = _api_request(
         "POST",

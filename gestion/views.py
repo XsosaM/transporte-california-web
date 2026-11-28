@@ -24,6 +24,7 @@ from .api_client import (
     obtener_paraderos_seguros,
     obtener_pasajeros_esperando,
     obtener_posiciones_en_vivo,
+    obtener_resumen_telemetria,
     retirar_incidencia_de_api,
     sincronizar_conductor_con_api,
     sincronizar_desde_api,
@@ -310,6 +311,7 @@ def dashboard_view(request):
         "api_online": api_online,
         "live_passengers": live_passengers,
         "waiting_passengers_total": sum(int(p.get("cantidad") or 1) for p in live_passengers),
+        "telemetria_ms": obtener_resumen_telemetria(),
     }
     return render(request, "gestion/dashboard.html", context)
 
@@ -355,6 +357,7 @@ def live_api_state(request):
             "waiting_passengers_total": sum(int(p.get("cantidad") or 1) for p in pasajeros),
             "open_incidents": open_count,
             "incidencias": incidencias_data,
+            "telemetria_ms": obtener_resumen_telemetria(),
         }
     )
 
