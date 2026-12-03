@@ -1,9 +1,11 @@
+{% load static %}
 <!doctype html>
 <html lang="es">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{% block title %}Nuevo California · Centro de Control{% endblock %}</title>
+    <link rel="icon" type="image/png" href="{% static 'img/logo_nuevo_california.png' %}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -111,16 +113,24 @@
             background: rgba(0, 0, 0, 0.16);
         }
         .brand-mark {
-            width: 36px;
-            height: 36px;
-            border-radius: 9px;
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            background: linear-gradient(135deg, #10b981 0%, #047857 100%);
-            color: #fff;
-            font-size: 1.05rem;
-            box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);
+            background: #ffffff;
+            padding: 2px;
+            overflow: hidden;
+            flex-shrink: 0;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+            border: 1.5px solid rgba(52, 211, 153, 0.45);
+        }
+        .brand-mark img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
         }
         .brand-subtitle {
             font-size: 0.65rem;
@@ -543,7 +553,9 @@
     <aside class="sidebar">
         <div class="brand-box flex-shrink-0 d-flex align-items-center justify-content-between">
             <div class="d-flex align-items-center gap-2">
-                <span class="brand-mark"><i class="bi bi-bus-front"></i></span>
+                <span class="brand-mark">
+                    <img src="{% static 'img/logo_nuevo_california.png' %}" alt="Nuevo California S.A.">
+                </span>
                 <div class="lh-sm">
                     <div class="fw-semibold text-white">Nuevo California</div>
                     <div class="brand-subtitle">Centro de Control</div>
