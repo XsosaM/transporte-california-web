@@ -220,11 +220,38 @@ def _record_form(request, *, model, form_class, section, url_prefix, pk=None):
                 "No se pudo guardar porque ya existe un registro con esos datos.",
             )
         else:
+            cancelled_count = 0
+            if isinstance(instance, Vehicle) and instance.status != Vehicle.Status.ACTIVE:
+                active_shifts = Shift.objects.filter(
+                    vehicle=instance,
+                    status__in=[Shift.Status.SCHEDULED, Shift.Status.IN_PROGRESS],
+                )
+                cancelled_count = active_shifts.update(status=Shift.Status.CANCELLED)
+                Dispatch.objects.filter(
+                    shift__vehicle=instance,
+                    status__in=[Dispatch.Status.SCHEDULED, Dispatch.Status.IN_PROGRESS],
+                ).update(status=Dispatch.Status.COMPLETED, arrival_at=timezone.now())
+            elif isinstance(instance, Driver) and instance.status != Driver.Status.ACTIVE:
+                active_shifts = Shift.objects.filter(
+                    driver=instance,
+                    status__in=[Shift.Status.SCHEDULED, Shift.Status.IN_PROGRESS],
+                )
+                cancelled_count = active_shifts.update(status=Shift.Status.CANCELLED)
+                Dispatch.objects.filter(
+                    shift__driver=instance,
+                    status__in=[Dispatch.Status.SCHEDULED, Dispatch.Status.IN_PROGRESS],
+                ).update(status=Dispatch.Status.COMPLETED, arrival_at=timezone.now())
+
             synced = _sync_instance_to_api(instance)
             sync_note = " y sincronizado con la API móvil." if synced else "."
+            cancel_note = (
+                f" Se cancelaron {cancelled_count} turno(s) activo(s) asociados."
+                if cancelled_count
+                else ""
+            )
             messages.success(
                 request,
-                f"{section} {'actualizado' if record else 'registrado'} correctamente{sync_note}",
+                f"{section} {'actualizado' if record else 'registrado'} correctamente{sync_note}{cancel_note}",
             )
             return redirect(f"{url_prefix}_list")
     return render(

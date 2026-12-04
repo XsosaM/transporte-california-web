@@ -582,12 +582,22 @@ def sincronizar_desde_api(user=None):
         fecha_str = str(t.get("fecha") or date.today().isoformat())[:10]
         sal_prog_str = str(t.get("hora_salida_programada") or "07:00:00")[:8]
         estado_raw = (t.get("estado") or "Programado").lower()
-        if "curso" in estado_raw or "incidencia" in estado_raw:
-            shift_status = Shift.Status.IN_PROGRESS
-            disp_status = Dispatch.Status.IN_PROGRESS
+        recurso_inactivo = (
+            veh_obj.status != Vehicle.Status.ACTIVE
+            or drv_obj.status != Driver.Status.ACTIVE
+        )
+        if "cancel" in estado_raw:
+            shift_status = Shift.Status.CANCELLED
+            disp_status = Dispatch.Status.COMPLETED
         elif "completado" in estado_raw:
             shift_status = Shift.Status.COMPLETED
             disp_status = Dispatch.Status.COMPLETED
+        elif recurso_inactivo:
+            shift_status = Shift.Status.CANCELLED
+            disp_status = Dispatch.Status.COMPLETED
+        elif "curso" in estado_raw or "incidencia" in estado_raw:
+            shift_status = Shift.Status.IN_PROGRESS
+            disp_status = Dispatch.Status.IN_PROGRESS
         else:
             shift_status = Shift.Status.SCHEDULED
             disp_status = Dispatch.Status.SCHEDULED
