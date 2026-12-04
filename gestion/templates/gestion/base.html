@@ -603,10 +603,10 @@
                 </nav>
 
 
-                <div class="nav-section-label">Microservicios</div>
+                <div class="nav-section-label">Monitoreo</div>
                 <nav class="nav flex-column gap-1">
                     <a class="nav-link {% if request.resolver_match.url_name == 'telemetria_status' %}active{% endif %}" href="{% url 'telemetria_status' %}">
-                        <i class="bi bi-cpu"></i><span>Estado Microservicio</span>
+                        <i class="bi bi-activity"></i><span>Estado del Servicio</span>
                     </a>
                 </nav>
             </div>
@@ -652,9 +652,9 @@
                     <i class="bi bi-volume-mute text-secondary" id="nc-sound-icon"></i>
                     <span class="d-none d-md-inline" id="nc-sound-label">Alertas</span>
                 </button>
-                <span class="tech-pill" id="nc-api-status" title="Conexión con la API de transporte">
+                <span class="tech-pill" id="nc-api-status" title="Estado de conexión del sistema">
                     <span class="status-dot" id="nc-api-dot"></span>
-                    <span id="nc-api-label">API</span>
+                    <span id="nc-api-label">Sistema</span>
                 </span>
                 <span class="tech-pill font-mono-tech d-none d-sm-inline-flex">
                     <i class="bi bi-clock"></i><span id="nc-live-clock">--:--:--</span>
@@ -803,7 +803,7 @@
         if (!dot || !label) return;
         dot.classList.toggle('on', !!online);
         dot.classList.toggle('off', !online);
-        label.textContent = online ? 'API conectada' : 'API sin conexión';
+        label.textContent = online ? 'Sistema en línea' : 'Sin conexión';
     };
 
 

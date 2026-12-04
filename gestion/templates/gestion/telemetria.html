@@ -1,56 +1,53 @@
 {% extends 'gestion/base.html' %}
 
-{% block title %}Estado del Microservicio · Nuevo California{% endblock %}
-{% block page_title %}Estado del Microservicio de Telemetría{% endblock %}
+{% block title %}Estado del Servicio · Nuevo California{% endblock %}
+{% block page_title %}Estado del Servicio en Tiempo Real{% endblock %}
 
 {% block page_actions %}
-<button type="button" class="btn btn-outline-secondary btn-sm" id="btn-refresh-ms">
+<button type="button" class="btn btn-success btn-sm" id="btn-refresh-ms">
     <i class="bi bi-arrow-clockwise me-1"></i> Actualizar ahora
 </button>
-<a class="btn btn-success btn-sm" href="https://transporte-california-api.onrender.com/api/telemetria/resumen" target="_blank">
-    <i class="bi bi-braces me-1"></i> Endpoint JSON
-</a>
 {% endblock %}
 
 {% block content %}
-<!-- Cabecera de Salud del Microservicio -->
+<!-- Cabecera de Estado General -->
 <div class="panel-card p-3 p-md-4 mb-3" style="border-left: 4px solid #059669;">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
         <div class="d-flex align-items-center gap-3">
             <div class="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
                  style="width:52px;height:52px;background:#ecfdf5;color:#059669;border:1px solid #a7f3d0;font-size:1.5rem;">
-                <i class="bi bi-cpu-fill"></i>
+                <i class="bi bi-broadcast"></i>
             </div>
             <div>
                 <div class="d-flex flex-wrap align-items-center gap-2">
-                    <h2 class="h5 fw-bold mb-0 text-dark">Microservicio de Telemetría Inteligente, ETA Dinámico y Anomalías</h2>
+                    <h2 class="h5 fw-bold mb-0 text-dark">Seguimiento y Vigilancia de Flota</h2>
                     <span class="badge {% if telemetria_ms.online %}text-bg-success{% else %}text-bg-warning{% endif %} px-2 py-1" id="ms-page-status-badge">
                         <i class="bi bi-circle-fill me-1" style="font-size:0.55rem;"></i>
-                        {% if telemetria_ms.online %}{{ telemetria_ms.status|default:"UP" }} · EN LÍNEA{% else %}STANDBY{% endif %}
+                        {% if telemetria_ms.online %}Funcionando con normalidad{% else %}Reconectando...{% endif %}
                     </span>
                 </div>
                 <p class="text-secondary small mb-0 mt-1">
-                    Spring Boot v{{ telemetria_ms.version|default:"2.0.0" }} (Java 21) · Desplegado en Render Cloud · Sincronización en vivo cada 3 s
+                    Supervisa los buses en recorrido, estima tiempos de llegada y detecta inconvenientes en la vía automáticamente.
                 </p>
             </div>
         </div>
         <div class="text-md-end">
-            <div class="small text-secondary">Latencia de respuesta</div>
-            <div class="fw-bold fs-5 font-mono-tech text-success" id="ms-page-latency">{{ latencia_ms }} ms</div>
-            <div class="text-muted" style="font-size:0.72rem;">Última verificación: <span id="ms-page-checked">--:--:--</span></div>
+            <div class="small text-secondary">Respuesta del sistema</div>
+            <div class="fw-bold fs-5 text-success" id="ms-page-latency">Muy rápida</div>
+            <div class="text-muted" style="font-size:0.74rem;">Última revisión: <span id="ms-page-checked">--:--:--</span></div>
         </div>
     </div>
 </div>
 
-<!-- 4 Indicadores Principales en Tiempo Real -->
+<!-- 4 Indicadores Claros en Tiempo Real -->
 <div class="row g-2 g-md-3 mb-3">
     <div class="col-6 col-xl-3">
         <div class="panel-card p-3 h-100">
             <div class="d-flex justify-content-between align-items-start">
                 <div>
-                    <div class="metric-label">Velocidad media flota</div>
-                    <div class="metric-value font-mono-tech" id="ms-page-vel">{{ telemetria_ms.velocidadPromedioFlotaKmh|default:"0.0" }} <span class="fs-6 text-secondary">km/h</span></div>
-                    <div class="small text-secondary mt-1">Unidades analizadas: <strong id="ms-page-units">{{ telemetria_ms.unidadesAnalizadasEnVivo|default:0 }}</strong></div>
+                    <div class="metric-label">Velocidad promedio</div>
+                    <div class="metric-value" id="ms-page-vel">{{ telemetria_ms.velocidadPromedioFlotaKmh|default:"0.0" }} <span class="fs-6 text-secondary">km/h</span></div>
+                    <div class="small text-secondary mt-1">Buses en ruta ahora: <strong id="ms-page-units">{{ telemetria_ms.unidadesAnalizadasEnVivo|default:0 }}</strong></div>
                 </div>
                 <span class="metric-icon"><i class="bi bi-speedometer2"></i></span>
             </div>
@@ -60,15 +57,17 @@
         <div class="panel-card p-3 h-100">
             <div class="d-flex justify-content-between align-items-start">
                 <div>
-                    <div class="metric-label">Factor hora punta Trujillo</div>
-                    <div class="metric-value font-mono-tech" id="ms-page-factor">{{ telemetria_ms.factorHoraPuntaTrujillo|default:"1.00" }}x</div>
+                    <div class="metric-label">Tráfico en Trujillo</div>
+                    <div class="metric-value fs-4" id="ms-page-factor">
+                        {% if telemetria_ms.estadoTraficoCorredor == 'HORA_PUNTA' %}Tráfico alto{% else %}Tráfico fluido{% endif %}
+                    </div>
                     <div class="mt-1">
                         <span class="badge {% if telemetria_ms.estadoTraficoCorredor == 'HORA_PUNTA' %}text-bg-warning{% else %}text-bg-success{% endif %}" id="ms-page-trafico">
-                            {{ telemetria_ms.estadoTraficoCorredor|default:"NORMAL" }}
+                            {% if telemetria_ms.estadoTraficoCorredor == 'HORA_PUNTA' %}Hora punta{% else %}Circulación normal{% endif %}
                         </span>
                     </div>
                 </div>
-                <span class="metric-icon"><i class="bi bi-clock-history"></i></span>
+                <span class="metric-icon"><i class="bi bi-stoplights"></i></span>
             </div>
         </div>
     </div>
@@ -76,11 +75,11 @@
         <div class="panel-card p-3 h-100">
             <div class="d-flex justify-content-between align-items-start">
                 <div>
-                    <div class="metric-label">Pulsos GPS procesados</div>
-                    <div class="metric-value font-mono-tech" id="ms-page-pulsos">{{ telemetria_ms.pulsosProcesadosTotal|default:0 }}</div>
-                    <div class="small text-secondary mt-1">Ventana deslizante (10 pts/unidad)</div>
+                    <div class="metric-label">Ubicaciones recibidas</div>
+                    <div class="metric-value" id="ms-page-pulsos">{{ telemetria_ms.pulsosProcesadosTotal|default:0 }}</div>
+                    <div class="small text-secondary mt-1">Reportes enviados por los buses</div>
                 </div>
-                <span class="metric-icon"><i class="bi bi-broadcast-pin"></i></span>
+                <span class="metric-icon"><i class="bi bi-geo-alt-fill"></i></span>
             </div>
         </div>
     </div>
@@ -88,9 +87,9 @@
         <div class="panel-card p-3 h-100">
             <div class="d-flex justify-content-between align-items-start">
                 <div>
-                    <div class="metric-label">Anomalías automáticas</div>
-                    <div class="metric-value font-mono-tech text-danger" id="ms-page-anomalias">{{ telemetria_ms.anomaliasDetectadasTotal|default:0 }}</div>
-                    <div class="small text-secondary mt-1">Velocidad, tráfico o desvío</div>
+                    <div class="metric-label">Alertas detectadas</div>
+                    <div class="metric-value text-danger" id="ms-page-anomalias">{{ telemetria_ms.anomaliasDetectadasTotal|default:0 }}</div>
+                    <div class="small text-secondary mt-1">Velocidad, atascos o desvíos</div>
                 </div>
                 <span class="metric-icon"><i class="bi bi-shield-exclamation"></i></span>
             </div>
@@ -98,16 +97,16 @@
     </div>
 </div>
 
-<!-- Demanda por Paradero + Detección Automática -->
+<!-- Pasajeros en Paraderos + Avisos Automáticos -->
 <div class="row g-3 mb-3">
     <div class="col-lg-6">
         <div class="panel-card p-3 h-100">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <div>
-                    <h3 class="panel-title mb-0"><i class="bi bi-bar-chart-fill text-primary me-1"></i>Demanda de Pasajeros por Paradero</h3>
-                    <p class="panel-subtitle mb-0">Agrupación en tiempo real (Clustering) por corredor de Nuevo California S.A.</p>
+                    <h3 class="panel-title mb-0"><i class="bi bi-people-fill text-primary me-1"></i>Pasajeros esperando por paradero</h3>
+                    <p class="panel-subtitle mb-0">Personas esperando los buses de Nuevo California S.A. en este momento.</p>
                 </div>
-                <span class="badge text-bg-light border text-secondary">Tiempo real</span>
+                <span class="badge text-bg-light border text-secondary">En vivo</span>
             </div>
             <div id="ms-page-demanda"></div>
         </div>
@@ -117,56 +116,51 @@
         <div class="panel-card p-3 h-100">
             <div class="d-flex justify-content-between align-items-center mb-3">
                 <div>
-                    <h3 class="panel-title mb-0"><i class="bi bi-bell-fill text-danger me-1"></i>Alertas Emitidas Automáticamente</h3>
-                    <p class="panel-subtitle mb-0">Reglas activas: Velocidad &gt; 58 km/h · Congestión &lt; 5.5 km/h · Desvío &gt; 1.6 km</p>
+                    <h3 class="panel-title mb-0"><i class="bi bi-bell-fill text-danger me-1"></i>Avisos y alertas recientes</h3>
+                    <p class="panel-subtitle mb-0">Notificaciones automáticas si un bus corre muy rápido, se atasca o sale de ruta.</p>
                 </div>
-                <span class="badge text-bg-light border text-secondary">Circuit Breaker OK</span>
+                <span class="badge text-bg-light border text-secondary">Vigilancia activa</span>
             </div>
             <div id="ms-page-alertas"></div>
         </div>
     </div>
 </div>
 
-<!-- Arquitectura de Endpoints + Respuesta JSON en Vivo -->
+<!-- Funciones Activas + Resumen Simple -->
 <div class="row g-3">
     <div class="col-lg-7">
         <div class="panel-card p-3 h-100">
-            <h3 class="panel-title mb-1"><i class="bi bi-diagram-3 text-success me-1"></i>Endpoints Activos del Microservicio</h3>
-            <p class="panel-subtitle mb-3">Servicios REST expuestos en <code>https://transporte-california-api.onrender.com</code> y módulo autónomo <code>:8081</code>.</p>
+            <h3 class="panel-title mb-1"><i class="bi bi-check2-all text-success me-1"></i>Funciones activas del sistema</h3>
+            <p class="panel-subtitle mb-3">Servicios automáticos que trabajan en segundo plano para mantener informados a supervisores y pasajeros.</p>
             <div class="table-responsive">
                 <table class="table table-sm align-middle mb-0">
                     <thead>
                         <tr>
-                            <th>Método</th>
-                            <th>Endpoint</th>
-                            <th>Función</th>
-                            <th>Estado</th>
+                            <th>Servicio</th>
+                            <th>¿Qué hace?</th>
+                            <th class="text-end">Estado</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr>
-                            <td><span class="badge text-bg-success">GET</span></td>
-                            <td class="font-mono-tech small">/api/telemetria/resumen</td>
-                            <td class="small">Resumen operativo, factor hora punta y métricas</td>
-                            <td><span class="badge text-bg-success" id="ep-st-1">ACTIVO</span></td>
+                            <td class="fw-semibold small"><i class="bi bi-geo-alt text-success me-1"></i>Ubicación en vivo</td>
+                            <td class="small text-secondary">Recibe la posición de cada bus y la muestra al instante en el mapa.</td>
+                            <td class="text-end"><span class="badge text-bg-success js-svc-badge">Activo</span></td>
                         </tr>
                         <tr>
-                            <td><span class="badge text-bg-primary">POST</span></td>
-                            <td class="font-mono-tech small">/api/telemetria/analizar-pulso</td>
-                            <td class="small">Calcula ETA dinámico y detecta exceso de velocidad/tráfico</td>
-                            <td><span class="badge text-bg-success" id="ep-st-2">ACTIVO</span></td>
+                            <td class="fw-semibold small"><i class="bi bi-clock text-primary me-1"></i>Tiempo de llegada</td>
+                            <td class="small text-secondary">Calcula cuántos minutos faltan para que pase el bus según el tráfico actual.</td>
+                            <td class="text-end"><span class="badge text-bg-success js-svc-badge">Activo</span></td>
                         </tr>
                         <tr>
-                            <td><span class="badge text-bg-primary">POST</span></td>
-                            <td class="font-mono-tech small">/api/telemetria/analizar-demanda</td>
-                            <td class="small">Agrupa pasajeros esperando por paradero oficial</td>
-                            <td><span class="badge text-bg-success" id="ep-st-3">ACTIVO</span></td>
+                            <td class="fw-semibold small"><i class="bi bi-people text-info me-1"></i>Demanda en paraderos</td>
+                            <td class="small text-secondary">Identifica en qué paraderos hay más pasajeros esperando un bus.</td>
+                            <td class="text-end"><span class="badge text-bg-success js-svc-badge">Activo</span></td>
                         </tr>
                         <tr>
-                            <td><span class="badge text-bg-success">GET</span></td>
-                            <td class="font-mono-tech small">/api/notificaciones/historial</td>
-                            <td class="small">Historial inmutable de alertas automáticas emitidas</td>
-                            <td><span class="badge text-bg-success" id="ep-st-4">ACTIVO</span></td>
+                            <td class="fw-semibold small"><i class="bi bi-shield-check text-warning me-1"></i>Control de seguridad</td>
+                            <td class="small text-secondary">Avisa automáticamente ante exceso de velocidad, tráfico detenido o desvíos.</td>
+                            <td class="text-end"><span class="badge text-bg-success js-svc-badge">Activo</span></td>
                         </tr>
                     </tbody>
                 </table>
@@ -176,11 +170,30 @@
 
     <div class="col-lg-5">
         <div class="panel-card p-3 h-100">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-                <h3 class="panel-title mb-0"><i class="bi bi-code-square text-secondary me-1"></i>Payload JSON en Vivo</h3>
-                <span class="badge text-bg-secondary">REST / UTF-8</span>
+            <h3 class="panel-title mb-1"><i class="bi bi-info-circle text-success me-1"></i>Reglas de vigilancia</h3>
+            <p class="panel-subtitle mb-3">Límites configurados para cuidar a los pasajeros y el cumplimiento de ruta.</p>
+            <div class="d-flex flex-column gap-2 small">
+                <div class="d-flex justify-content-between align-items-center p-2 rounded bg-light border">
+                    <span class="text-secondary">Estado de conexión</span>
+                    <span class="fw-semibold text-success" id="ms-rule-conn">Conectado</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center p-2 rounded bg-light border">
+                    <span class="text-secondary">Actualización automática</span>
+                    <span class="fw-semibold text-dark">Cada 3 segundos</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center p-2 rounded bg-light border">
+                    <span class="text-secondary">Aviso por exceso de velocidad</span>
+                    <span class="fw-semibold text-dark">Más de 58 km/h</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center p-2 rounded bg-light border">
+                    <span class="text-secondary">Aviso por tráfico detenido</span>
+                    <span class="fw-semibold text-dark">Menos de 5.5 km/h</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center p-2 rounded bg-light border">
+                    <span class="text-secondary">Aviso por desvío de ruta</span>
+                    <span class="fw-semibold text-dark">Más de 1.6 km del recorrido</span>
+                </div>
             </div>
-            <pre id="ms-page-json" class="p-3 rounded mb-0 small" style="background:#0f172a;color:#a7f3d0;max-height:240px;overflow:auto;font-size:0.75rem;"></pre>
         </div>
     </div>
 </div>
@@ -193,6 +206,26 @@
 (function () {
     const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
+    function describeSpeed(msVal, isOnline) {
+        if (!isOnline) return { text: "Sin conexión", cls: "fw-bold fs-5 text-warning" };
+        if (typeof msVal !== "number" || msVal <= 0) return { text: "Rápida", cls: "fw-bold fs-5 text-success" };
+        if (msVal < 350) return { text: "Muy rápida", cls: "fw-bold fs-5 text-success" };
+        if (msVal < 1000) return { text: "Normal", cls: "fw-bold fs-5 text-success" };
+        return { text: "Lenta", cls: "fw-bold fs-5 text-warning" };
+    }
+
+    function labelDemanda(niv) {
+        if (niv === "ALTA_DEMANDA") return { text: "Mucha gente", bar: "bg-danger", badge: "text-bg-danger" };
+        if (niv === "DEMANDA_MODERADA") return { text: "Moderado", bar: "bg-warning", badge: "text-bg-warning" };
+        return { text: "Normal", bar: "bg-success", badge: "text-bg-success" };
+    }
+
+    function labelSeveridad(sev) {
+        const s = String(sev || "").toUpperCase();
+        if (s === "HIGH" || s === "CRITICA" || s === "ALTA") return { text: "Urgente", cls: "text-bg-danger" };
+        return { text: "Aviso", cls: "text-bg-warning" };
+    }
+
     function renderTelemetryPage(ms, latencyMs, checkedAt) {
         if (!ms) return;
         const isOnline = Boolean(ms.online || ms.status === "UP");
@@ -201,13 +234,27 @@
         const badge = document.getElementById("ms-page-status-badge");
         if (badge) {
             badge.className = `badge ${isOnline ? "text-bg-success" : "text-bg-warning"} px-2 py-1`;
-            badge.innerHTML = `<i class="bi bi-circle-fill me-1" style="font-size:0.55rem;"></i>${isOnline ? esc(ms.status || "UP") + " · EN LÍNEA" : "STANDBY"}`;
+            badge.innerHTML = `<i class="bi bi-circle-fill me-1" style="font-size:0.55rem;"></i>${isOnline ? "Funcionando con normalidad" : "Reconectando..."}`;
         }
 
-        if (typeof latencyMs === "number") {
-            const latEl = document.getElementById("ms-page-latency");
-            if (latEl) latEl.textContent = `${latencyMs} ms`;
+        const latEl = document.getElementById("ms-page-latency");
+        if (latEl) {
+            const sp = describeSpeed(latencyMs, isOnline);
+            latEl.textContent = sp.text;
+            latEl.className = sp.cls;
         }
+
+        const ruleConn = document.getElementById("ms-rule-conn");
+        if (ruleConn) {
+            ruleConn.textContent = isOnline ? "Conectado" : "Reconectando...";
+            ruleConn.className = isOnline ? "fw-semibold text-success" : "fw-semibold text-warning";
+        }
+
+        document.querySelectorAll(".js-svc-badge").forEach((el) => {
+            el.textContent = isOnline ? "Activo" : "En espera";
+            el.className = `badge ${isOnline ? "text-bg-success" : "text-bg-warning"} js-svc-badge`;
+        });
+
         const chkEl = document.getElementById("ms-page-checked");
         if (chkEl) chkEl.textContent = checkedAt || new Date().toLocaleTimeString("es-PE", { hour12: false });
 
@@ -217,14 +264,14 @@
         const unitsEl = document.getElementById("ms-page-units");
         if (unitsEl) unitsEl.textContent = ms.unidadesAnalizadasEnVivo ?? 0;
 
+        const isRush = String(ms.estadoTraficoCorredor || "NORMAL") === "HORA_PUNTA" || Number(ms.factorHoraPuntaTrujillo || 1.0) > 1.15;
         const facEl = document.getElementById("ms-page-factor");
-        if (facEl) facEl.textContent = `${Number(ms.factorHoraPuntaTrujillo || 1.0).toFixed(2)}x`;
+        if (facEl) facEl.textContent = isRush ? "Tráfico alto" : "Tráfico fluido";
 
         const trafEl = document.getElementById("ms-page-trafico");
         if (trafEl) {
-            const est = String(ms.estadoTraficoCorredor || "NORMAL");
-            trafEl.textContent = est;
-            trafEl.className = `badge ${est === "HORA_PUNTA" ? "text-bg-warning" : "text-bg-success"}`;
+            trafEl.textContent = isRush ? "Hora punta" : "Circulación normal";
+            trafEl.className = `badge ${isRush ? "text-bg-warning" : "text-bg-success"}`;
         }
 
         const pulsosEl = document.getElementById("ms-page-pulsos");
@@ -237,21 +284,20 @@
         if (demandaEl) {
             const items = Array.isArray(ms.demandaParaderos) ? ms.demandaParaderos : [];
             if (!items.length) {
-                demandaEl.innerHTML = `<div class="text-center text-secondary py-4 small"><i class="bi bi-geo-alt fs-3 d-block mb-1 opacity-50"></i>Sin aglomeración activa en paraderos en este momento.</div>`;
+                demandaEl.innerHTML = `<div class="text-center text-secondary py-4 small"><i class="bi bi-geo-alt fs-3 d-block mb-1 opacity-50"></i>No hay filas ni aglomeraciones en los paraderos en este momento.</div>`;
             } else {
                 demandaEl.innerHTML = items.map((d) => {
                     const cant = Number(d.pasajerosEsperando || 1);
                     const pct = Math.min(100, cant * 22);
-                    const niv = String(d.nivelDemanda || "NORMAL");
-                    const barColor = niv === "ALTA_DEMANDA" ? "bg-danger" : (niv === "DEMANDA_MODERADA" ? "bg-warning" : "bg-success");
-                    const badgeColor = niv === "ALTA_DEMANDA" ? "text-bg-danger" : (niv === "DEMANDA_MODERADA" ? "text-bg-warning" : "text-bg-success");
+                    const info = labelDemanda(String(d.nivelDemanda || "NORMAL"));
+                    const personaTxt = cant === 1 ? "1 persona" : `${cant} personas`;
                     return `<div class="mb-3">
                         <div class="d-flex justify-content-between align-items-center small mb-1">
                             <span class="fw-semibold">${esc(d.paradero)} <span class="text-secondary">· Línea ${esc(d.lineaPrincipal || 'A')}</span></span>
-                            <span class="badge ${badgeColor}">${cant} pas. · ${esc(niv.replace('_', ' '))}</span>
+                            <span class="badge ${info.badge}">${personaTxt} · ${info.text}</span>
                         </div>
                         <div class="progress" style="height:8px;">
-                            <div class="progress-bar ${barColor}" style="width:${pct}%"></div>
+                            <div class="progress-bar ${info.bar}" style="width:${pct}%"></div>
                         </div>
                     </div>`;
                 }).join("");
@@ -262,25 +308,19 @@
         if (alertasEl) {
             const notifs = Array.isArray(ms.ultimasNotificaciones) ? ms.ultimasNotificaciones : [];
             if (!notifs.length) {
-                alertasEl.innerHTML = `<div class="text-center text-secondary py-4 small"><i class="bi bi-shield-check text-success fs-3 d-block mb-1"></i>Flota operando dentro de parámetros seguros (≤ 58 km/h y sin desvíos).</div>`;
+                alertasEl.innerHTML = `<div class="text-center text-secondary py-4 small"><i class="bi bi-shield-check text-success fs-3 d-block mb-1"></i>Todo tranquilo: los buses circulan a buena velocidad y dentro de su ruta.</div>`;
             } else {
                 alertasEl.innerHTML = notifs.slice(0, 6).map((n) => {
-                    const sev = String(n.severidad || "MEDIA").toUpperCase();
-                    const bCls = (sev === "HIGH" || sev === "CRITICA" || sev === "ALTA") ? "text-bg-danger" : "text-bg-warning";
+                    const info = labelSeveridad(n.severidad);
                     return `<div class="d-flex justify-content-between align-items-start gap-2 py-2 border-bottom">
                         <div>
                             <div class="fw-semibold small">${esc(n.titulo || n.tipo)}</div>
                             <div class="text-secondary" style="font-size:0.78rem;">${esc(n.mensaje)}</div>
                         </div>
-                        <span class="badge ${bCls}">${sev}</span>
+                        <span class="badge ${info.cls}">${info.text}</span>
                     </div>`;
                 }).join("");
             }
-        }
-
-        const jsonEl = document.getElementById("ms-page-json");
-        if (jsonEl) {
-            jsonEl.textContent = JSON.stringify(ms, null, 2);
         }
     }
 
