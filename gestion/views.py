@@ -242,8 +242,7 @@ def _record_form(request, *, model, form_class, section, url_prefix, pk=None):
                     status__in=[Dispatch.Status.SCHEDULED, Dispatch.Status.IN_PROGRESS],
                 ).update(status=Dispatch.Status.COMPLETED, arrival_at=timezone.now())
 
-            synced = _sync_instance_to_api(instance)
-            sync_note = " y sincronizado con la API móvil." if synced else "."
+            _sync_instance_to_api(instance)
             cancel_note = (
                 f" Se cancelaron {cancelled_count} turno(s) activo(s) asociados."
                 if cancelled_count
@@ -251,7 +250,7 @@ def _record_form(request, *, model, form_class, section, url_prefix, pk=None):
             )
             messages.success(
                 request,
-                f"{section} {'actualizado' if record else 'registrado'} correctamente{sync_note}{cancel_note}",
+                f"{section} {'actualizado' if record else 'registrado'} correctamente.{cancel_note}",
             )
             return redirect(f"{url_prefix}_list")
     return render(
@@ -816,7 +815,7 @@ def dispatch_action(request, pk, action):
                 shift.save(update_fields=["status"])
                 shift_to_sync = shift
                 dispatch_to_sync = dispatch
-                messages.success(request, "Salida registrada. La vuelta está en ruta y transmitiendo en la API.")
+                messages.success(request, "Salida registrada. La unidad ya se encuentra en ruta.")
             elif action == "arrive" and dispatch.status == Dispatch.Status.IN_PROGRESS:
                 dispatch.status = Dispatch.Status.COMPLETED
                 dispatch.arrival_at = timezone.now()
