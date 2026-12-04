@@ -115,6 +115,35 @@ def retirar_incidencia_de_api(incident_pk, location=""):
     return ok
 
 
+def retirar_conductor_de_api(document_number):
+    if not document_number:
+        return False
+    dni = "".join(ch for ch in str(document_number) if ch.isdigit())[:8].zfill(8)
+    ok, _ = _api_request("DELETE", f"integraciones/django/conductores/{dni}")
+    return ok
+
+
+def retirar_unidad_de_api(plate):
+    if not plate:
+        return False
+    from urllib.parse import quote
+    ok, _ = _api_request("DELETE", f"integraciones/django/unidades/{quote(str(plate).strip().upper())}")
+    return ok
+
+
+def retirar_turno_de_api(shift):
+    if not shift or not shift.service_date or not shift.driver_id or not shift.planned_departure:
+        return False
+    from urllib.parse import urlencode
+    qs = urlencode({
+        "fecha": shift.service_date.isoformat(),
+        "driverDni": shift.driver.document_number,
+        "horaSalida": shift.planned_departure.strftime("%H:%M:%S"),
+    })
+    ok, _ = _api_request("DELETE", f"integraciones/django/turnos?{qs}")
+    return ok
+
+
 def _extraer_app_incidencia_id(location):
     if not location or "[APP-" not in location:
         return None

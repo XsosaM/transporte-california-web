@@ -25,7 +25,10 @@ from .api_client import (
     obtener_pasajeros_esperando,
     obtener_posiciones_en_vivo,
     obtener_resumen_telemetria,
+    retirar_conductor_de_api,
     retirar_incidencia_de_api,
+    retirar_turno_de_api,
+    retirar_unidad_de_api,
     sincronizar_conductor_con_api,
     sincronizar_desde_api,
     sincronizar_incidencia_con_api,
@@ -242,16 +245,27 @@ def _record_delete(request, *, model, section, url_prefix, pk):
         label = str(record)
         inc_pk = record.pk if isinstance(record, Incident) else None
         inc_loc = record.location if isinstance(record, Incident) else ""
+        driver_dni = record.document_number if isinstance(record, Driver) else None
+        vehicle_plate = record.plate if isinstance(record, Vehicle) else None
+        shift_ref = record if isinstance(record, Shift) else None
+        if shift_ref and shift_ref.driver_id:
+            _ = shift_ref.driver.document_number
         try:
             record.delete()
         except IntegrityError:
             messages.error(
                 request,
-                "No se puede eliminar este registro porque está asociado a la operación.",
+                "No se puede eliminar este registro porque tiene turnos u operaciones asociadas. Elimina primero sus turnos o cambia su estado a Inactivo.",
             )
         else:
             if inc_pk:
                 retirar_incidencia_de_api(inc_pk, location=inc_loc)
+            elif driver_dni:
+                retirar_conductor_de_api(driver_dni)
+            elif vehicle_plate:
+                retirar_unidad_de_api(vehicle_plate)
+            elif shift_ref:
+                retirar_turno_de_api(shift_ref)
             messages.success(request, f"{section} «{label}» eliminado correctamente.")
         return redirect(f"{url_prefix}_list")
     return render(
