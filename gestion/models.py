@@ -212,6 +212,8 @@ class Shift(models.Model):
 
     def clean(self):
         super().clean()
+        if self.route_id and not self.route.active:
+            raise ValidationError({"route": "La ruta seleccionada está inactiva."})
         if self.driver_id and (
             self.driver.status != Driver.Status.ACTIVE
             or (

@@ -818,27 +818,32 @@
         if (userLat !== null) setMapCenter(userLat, userLng, 16);
     });
 
-    // 6. Estado Modo A Bordo (Crowdsourcing)
+    // 6. Estado Modo A Bordo (Crowdsourcing) - sin pasajeros fantasma ni XSS
+    const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const sessionKey = localStorage.getItem('truxigo_session_key') || ('ios-' + Math.random().toString(36).slice(2, 10));
     localStorage.setItem('truxigo_session_key', sessionKey);
 
     let isOnBoard = false;
-    let selRutaId = 1, selLetra = 'A', selSentido = 'IDA', selOcup = 'LIBRE';
+    let selectedBusKey = null;
+    let selLetra = 'A', selSentido = 'IDA', selOcup = 'LIBRE';
     const rutasDb = JSON.parse('{{ rutas_json|escapejs }}' || '[]');
     const routeOpts = document.getElementById('route-opts');
-    const opcionesRutas = rutasDb.length > 0
-        ? rutasDb.slice(0, 6).map(r => ({ id: r.id, letra: (r.code || 'A').replace(/[^A-Za-z0-9]/g, '').slice(0, 4) || 'A' }))
-        : [{ id: 1, letra: 'A' }, { id: 2, letra: 'B' }, { id: 3, letra: 'C' }];
+    const letrasUnicas = ['A', 'C'];
+    function resolveSelRutaId() {
+        const found = rutasDb.find(r => String(r.letra).toUpperCase() === selLetra && String(r.sentido).toUpperCase() === selSentido);
+        if (found) return found.id;
+        if (selLetra === 'C') return selSentido === 'VUELTA' ? 4 : 2;
+        return selSentido === 'VUELTA' ? 3 : 1;
+    }
 
-    opcionesRutas.forEach((r, idx) => {
+    letrasUnicas.forEach((letra, idx) => {
         const btn = document.createElement('button');
         btn.className = 'opt-btn' + (idx === 0 ? ' active' : '');
-        btn.textContent = 'Ruta ' + r.letra;
+        btn.textContent = 'Línea ' + letra;
         btn.onclick = () => {
             routeOpts.querySelectorAll('.opt-btn').forEach(b => b.classList.remove('active'));
             btn.classList.add('active');
-            selRutaId = r.id;
-            selLetra = r.letra;
+            selLetra = letra;
         };
         routeOpts.appendChild(btn);
     });
@@ -872,52 +877,37 @@
     modal.onclick = (e) => { if (e.target === modal) modal.classList.remove('open'); };
 
     async function sendPresencePing() {
-        if (userLat === null) return;
+        // Solo transmitir cuando el pasajero activa explícitamente Modo A Bordo (evita pasajeros fantasma)
+        if (!isOnBoard || userLat === null) return;
         try {
-            if (isOnBoard) {
-                await fetch('/truxigo/api/colaborativo/', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        sessionKey,
-                        rutaId: selRutaId,
-                        letra: selLetra,
-                        sentido: selSentido,
-                        color: '#A855F7',
-                        lat: userLat,
-                        lng: userLng,
-                        velocidadKmh: userSpeed,
-                        rumboGrados: userHeading,
-                        ocupacion: selOcup
-                    })
-                });
-            } else {
-                await fetch('/truxigo/api/pasajero-esperando/', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        pasajeroKey: sessionKey,
-                        nombre: 'Pasajero esperando',
-                        rutaId: selRutaId,
-                        letra: selLetra,
-                        lat: userLat,
-                        lng: userLng,
-                        cantidadPersonas: 1,
-                        paraderoCercano: 'En ruta · Trujillo'
-                    })
-                });
-            }
+            await fetch('/truxigo/api/colaborativo/', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    sessionKey,
+                    rutaId: resolveSelRutaId(),
+                    letra: selLetra,
+                    sentido: selSentido,
+                    color: '#A855F7',
+                    lat: userLat,
+                    lng: userLng,
+                    velocidadKmh: userSpeed,
+                    rumboGrados: userHeading,
+                    ocupacion: selOcup
+                })
+            });
         } catch (_) {}
     }
 
     btnStart.onclick = async () => {
+        if (userLat === null) {
+            alert('Activa el GPS y espera un segundo a ubicar tu posición para compartir en vivo.');
+            return;
+        }
         isOnBoard = true;
         chipOnBoard.className = 'chip live';
-        chipText.textContent = 'A bordo · Ruta ' + selLetra;
+        chipText.textContent = 'A bordo · Línea ' + selLetra;
         modal.classList.remove('open');
-        try {
-            await fetch('/truxigo/api/pasajero-esperando/?pasajeroKey=' + encodeURIComponent(sessionKey), { method: 'DELETE' });
-        } catch (_) {}
         await sendPresencePing();
         await fetchLiveBuses();
     };
@@ -930,15 +920,17 @@
         try {
             await fetch('/truxigo/api/colaborativo/?sessionKey=' + encodeURIComponent(sessionKey), { method: 'DELETE' });
         } catch (_) {}
-        await sendPresencePing();
         await fetchLiveBuses();
     };
 
-    window.addEventListener('pagehide', () => {
-        fetch('/truxigo/api/pasajero-esperando/?pasajeroKey=' + encodeURIComponent(sessionKey), { method: 'DELETE', keepalive: true }).catch(() => {});
+    function cleanupPresence() {
         if (isOnBoard) {
             fetch('/truxigo/api/colaborativo/?sessionKey=' + encodeURIComponent(sessionKey), { method: 'DELETE', keepalive: true }).catch(() => {});
         }
+    }
+    window.addEventListener('pagehide', cleanupPresence);
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') cleanupPresence();
     });
 
     // 7. Polling de Buses Reales (0 datos falsos)
@@ -966,37 +958,42 @@
             return;
         }
 
-        const bus = unidades[0];
+        const bus = unidades.find(u => String(u.viajeId || u.unidadId || u.placa) === selectedBusKey) || unidades[0];
         const isComm = String(bus.placa || '').toUpperCase() === 'COMUNIDAD';
-        const title = isComm ? `Ruta ${bus.letra} · Comunidad en vivo` : `Unidad ${bus.placa || 'En ruta'} · Ruta ${bus.letra}`;
+        const letraSafe = escHtml(bus.letra || 'A');
+        const placaSafe = escHtml(bus.placa || 'En ruta');
+        const paraderoSafe = escHtml(bus.proximoParadero || 'En recorrido');
+        const sentidoSafe = escHtml(bus.sentido || 'IDA');
+        const ocupSafe = escHtml(bus.ocupacion || 'LIBRE');
+        const title = isComm ? `Línea ${letraSafe} · Comunidad en vivo` : `Unidad ${placaSafe} · Línea ${letraSafe}`;
         const sub = isComm
-            ? `Compartido por pasajero a bordo · Próx.: ${bus.proximoParadero || 'En recorrido'}`
-            : `GPS Oficial · Próx.: ${bus.proximoParadero || 'En recorrido'}`;
+            ? `Compartido por pasajero a bordo · Próx.: ${paraderoSafe}`
+            : `GPS Oficial · Próx.: ${paraderoSafe}`;
 
         sheetContent.innerHTML = `
             <div class="pills-header">
                 <span class="pill-badge pill-coral"><i class="bi bi-broadcast"></i> En vivo (${unidades.length})</span>
-                <span class="pill-badge pill-purple">Ruta ${bus.letra}</span>
+                <span class="pill-badge pill-purple">Línea ${letraSafe}</span>
             </div>
             <h2 class="sheet-title">${title}</h2>
             <p class="sheet-sub">${sub}</p>
             <div class="metrics-box">
                 <div class="metric-col left">
                     <span class="metric-label">Llegada est.</span>
-                    <span class="metric-val lg">${bus.etaMin || 1} min</span>
+                    <span class="metric-val lg">${Number(bus.etaMin || 1)} min</span>
                 </div>
                 <div class="metric-divider"></div>
                 <div class="metric-col">
                     <span class="metric-label">Vel.</span>
-                    <span class="metric-val">${Math.round(bus.velocidadKmh || 0)} km/h</span>
+                    <span class="metric-val">${Math.round(Number(bus.velocidadKmh || 0))} km/h</span>
                 </div>
                 <div class="metric-col">
                     <span class="metric-label">Sentido</span>
-                    <span class="metric-val">${bus.sentido || 'IDA'}</span>
+                    <span class="metric-val">${sentidoSafe}</span>
                 </div>
                 <div class="metric-col">
                     <span class="metric-label">Estado</span>
-                    <span class="metric-val">${bus.ocupacion || 'LIBRE'}</span>
+                    <span class="metric-val">${ocupSafe}</span>
                 </div>
             </div>
         `;
@@ -1014,7 +1011,8 @@
                 const key = String(u.viajeId || u.unidadId || u.placa);
                 activeIds.add(key);
                 const isComm = String(u.placa || '').toUpperCase() === 'COMUNIDAD';
-                const label = isComm ? `R-${u.letra} · Comunidad` : `R-${u.letra} · ${u.placa}`;
+                const label = isComm ? `L-${u.letra} · Comunidad` : `L-${u.letra} · ${u.placa}`;
+                const labelSafe = escHtml(label);
                 if (mapEngine === 'google' && gmap) {
                     const icon = makeBusSvgIcon(label, isComm);
                     if (busMarkers.has(key)) {
@@ -1027,12 +1025,13 @@
                             map: gmap,
                             icon
                         });
+                        m.addListener('click', () => { selectedBusKey = key; renderSheet(unidades); });
                         busMarkers.set(key, m);
                     }
                 } else if (lmap) {
                     const icon = L.divIcon({
                         className: '',
-                        html: `<div class="bus-pin ${isComm ? 'community' : ''}">🚌 ${label}</div>`,
+                        html: `<div class="bus-pin ${isComm ? 'community' : ''}">🚌 ${labelSafe}</div>`,
                         iconSize: [120, 28],
                         iconAnchor: [60, 14]
                     });
@@ -1040,6 +1039,7 @@
                         busMarkers.get(key).setLatLng([u.lat, u.lng]).setIcon(icon);
                     } else {
                         const m = L.marker([u.lat, u.lng], { icon }).addTo(lmap);
+                        m.on('click', () => { selectedBusKey = key; renderSheet(unidades); });
                         busMarkers.set(key, m);
                     }
                 }

@@ -54,6 +54,7 @@ urlpatterns = [
     path("api/telemetria/estado/", views.telemetria_status_api, name="telemetria_status_api"),
     path("viaje-seguro/", views.viaje_seguro_view, name="viaje_seguro_index"),
     path("viaje-seguro/<str:placa>/", views.viaje_seguro_view, name="viaje_seguro"),
+    path("api/viaje-seguro/posicion/", views.viaje_seguro_posicion_api, name="viaje_seguro_posicion_api"),
     path("bot-whatsapp/", views.whatsapp_bot_view, name="whatsapp_bot"),
     path("api/whatsapp-consulta/", views.whatsapp_consulta_api, name="whatsapp_consulta_api"),
     path("api/ocupacion/", views.actualizar_ocupacion_view, name="actualizar_ocupacion_api"),

@@ -316,6 +316,7 @@ def dashboard_view(request):
     return render(request, "gestion/dashboard.html", context)
 
 
+@login_required
 def live_api_state(request):
     """Endpoint JSON de polling en tiempo real para Incidencias, Pasajeros y GPS de unidades."""
     posiciones = obtener_posiciones_en_vivo()
@@ -381,6 +382,7 @@ def telemetria_status_view(request):
     return render(request, "gestion/telemetria.html", context)
 
 
+@login_required
 def telemetria_status_api(request):
     """Endpoint JSON interno para refrescar cada 3s la vista dedicada del Microservicio."""
     import time as _time
@@ -651,7 +653,10 @@ def shift_action(request, pk, action):
     shift_to_sync = None
     try:
         with transaction.atomic():
-            shift = Shift.objects.select_for_update().select_related("route", "driver", "vehicle").get(pk=pk)
+            shift = get_object_or_404(
+                Shift.objects.select_for_update().select_related("route", "driver", "vehicle"),
+                pk=pk,
+            )
             dispatches = list(shift.dispatches.select_for_update())
             if action == "close" and shift.status == Shift.Status.IN_PROGRESS:
                 if not dispatches or any(
@@ -748,11 +753,18 @@ def dispatch_action(request, pk, action):
     dispatch_to_sync = None
     try:
         with transaction.atomic():
-            dispatch = Dispatch.objects.select_for_update().select_related("shift__route", "shift__driver", "shift__vehicle").get(pk=pk)
+            dispatch = get_object_or_404(
+                Dispatch.objects.select_for_update().select_related("shift__route", "shift__driver", "shift__vehicle"),
+                pk=pk,
+            )
             shift = Shift.objects.select_for_update().select_related("route", "driver", "vehicle").get(pk=dispatch.shift_id)
             if action == "depart" and dispatch.status == Dispatch.Status.SCHEDULED:
                 if shift.status in (Shift.Status.CANCELLED, Shift.Status.COMPLETED):
                     raise ValidationError("No se puede despachar un turno cerrado.")
+                if not shift.vehicle.dispatchable:
+                    raise ValidationError("La unidad tiene documentos vencidos o no está habilitada para despacho.")
+                if not shift.driver.dispatchable:
+                    raise ValidationError("El conductor tiene brevete vencido o no está habilitado para despacho.")
                 dispatch.status = Dispatch.Status.IN_PROGRESS
                 dispatch.departure_at = timezone.now()
                 dispatch.save(update_fields=["status", "departure_at"])
@@ -1099,36 +1111,31 @@ def viaje_seguro_view(request, placa=None):
             if str(u.get("placa") or "").upper() == placa_norm:
                 unidad_activa = u
                 break
-    if not unidad_activa and posiciones:
-        unidad_activa = posiciones[0]
-
     if not unidad_activa:
-        v = Vehicle.objects.filter(plate__iexact=placa_norm).first() if placa_norm else Vehicle.objects.first()
-        d = Driver.objects.first()
+        v = Vehicle.objects.filter(plate__iexact=placa_norm).first() if placa_norm else None
         unidad_activa = {
-            "placa": v.plate if v else (placa_norm or "T4A-812"),
-            "numeroPadron": v.unit_code if v else "01",
+            "placa": v.plate if v else (placa_norm or "Sin unidad activa"),
+            "numeroPadron": v.unit_code if v else "—",
             "letra": "A",
             "sentido": "IDA",
             "color": "#16845B",
-            "conductorNombre": d.full_name if d else "Carlos Enrique Vásquez León",
+            "conductorNombre": "Sin turno activo en este momento",
             "lat": -8.1116,
             "lng": -79.0287,
-            "velocidadKmh": 28.0,
-            "proximoParadero": "Óvalo Mansiche",
-            "etaMin": 3,
+            "velocidadKmh": 0.0,
+            "proximoParadero": "Sin señal GPS activa",
+            "etaMin": 0,
             "ocupacion": "LIBRE",
-            "ocupacionLabel": "Asientos libres",
-            "enVivo": True,
+            "ocupacionLabel": "Sin transmisión",
+            "enVivo": False,
         }
 
     share_url = request.build_absolute_uri()
     wa_text = (
         f"🛡️ *Viaje Seguro · Nuevo California*\n"
-        f"Estoy viajando en la Unidad *{unidad_activa.get('placa')}* (Línea {unidad_activa.get('letra')}).\n"
-        f"👨‍✈️ Conductor: {unidad_activa.get('conductorNombre')}\n"
-        f"📍 Próximo paradero: {unidad_activa.get('proximoParadero')} (~{unidad_activa.get('etaMin')} min)\n"
-        f"Sigue mi ubicación en tiempo real aquí: {share_url}"
+        f"Seguimiento de la Unidad *{unidad_activa.get('placa')}* (Línea {unidad_activa.get('letra')}).\n"
+        f"📍 Próximo paradero: {unidad_activa.get('proximoParadero')}\n"
+        f"Sigue la ubicación en tiempo real aquí: {share_url}"
     )
 
     return render(
@@ -1136,12 +1143,42 @@ def viaje_seguro_view(request, placa=None):
         "gestion/viaje_seguro.html",
         {
             "unidad": unidad_activa,
-            "unidad_json": json.dumps(unidad_activa),
-            "safe_stops_json": json.dumps(safe_stops),
+            "safe_stops": safe_stops,
             "pasajero_nombre": pasajero_nombre,
             "share_url": share_url,
             "wa_share_link": f"https://wa.me/?text={quote(wa_text)}",
         },
+    )
+
+
+def viaje_seguro_posicion_api(request):
+    """Endpoint público mínimo para seguimiento de Viaje Seguro (sin exponer incidencias ni datos internos)."""
+    placa_norm = (request.GET.get("placa") or "").strip().upper()
+    posiciones = obtener_posiciones_en_vivo()
+    objetivo = None
+    if placa_norm:
+        for u in posiciones:
+            if str(u.get("placa") or "").upper() == placa_norm:
+                objetivo = u
+                break
+    if not objetivo:
+        return JsonResponse({"enVivo": False, "unidad": None})
+    return JsonResponse(
+        {
+            "enVivo": True,
+            "unidad": {
+                "placa": objetivo.get("placa"),
+                "numeroPadron": objetivo.get("numeroPadron"),
+                "letra": objetivo.get("letra"),
+                "sentido": objetivo.get("sentido"),
+                "lat": objetivo.get("lat"),
+                "lng": objetivo.get("lng"),
+                "velocidadKmh": objetivo.get("velocidadKmh"),
+                "proximoParadero": objetivo.get("proximoParadero"),
+                "etaMin": objetivo.get("etaMin"),
+                "ocupacionLabel": objetivo.get("ocupacionLabel"),
+            },
+        }
     )
 
 
@@ -1234,7 +1271,7 @@ def whatsapp_consulta_api(request):
     return JsonResponse(_calcular_respuesta_bot_whatsapp(lat, lng, paradero))
 
 
-@csrf_exempt
+@login_required
 def actualizar_ocupacion_view(request):
     if request.method != "POST":
         return JsonResponse({"ok": False, "error": "Método no permitido"}, status=405)
@@ -1251,6 +1288,8 @@ def actualizar_ocupacion_view(request):
 @csrf_exempt
 def paraderos_seguros_api(request):
     if request.method == "POST":
+        if not request.user.is_authenticated:
+            return JsonResponse({"ok": False, "error": "Autenticación requerida"}, status=401)
         try:
             body = json.loads(request.body.decode("utf-8")) if request.body else request.POST.dict()
             ok, data = calificar_paradero_seguro(body)
@@ -1266,12 +1305,17 @@ def paraderos_seguros_api(request):
 
 def truxigo_pwa_view(request):
     """App TruxiGo Pasajero instalable en iPhone (iOS) vía Safari -> Agregar a pantalla de inicio."""
-    rutas = list(Route.objects.filter(active=True).values("id", "code", "name", "color"))
+    rutas_api = [
+        {"id": 1, "letra": "A", "sentido": "IDA", "name": "Línea A - Ida", "color": "#16845B"},
+        {"id": 2, "letra": "C", "sentido": "IDA", "name": "Línea C - Ida", "color": "#0EA5E9"},
+        {"id": 3, "letra": "A", "sentido": "VUELTA", "name": "Línea A - Vuelta", "color": "#16845B"},
+        {"id": 4, "letra": "C", "sentido": "VUELTA", "name": "Línea C - Vuelta", "color": "#0EA5E9"},
+    ]
     return render(
         request,
         "gestion/truxigo_pwa.html",
         {
-            "rutas_json": json.dumps(rutas),
+            "rutas_json": json.dumps(rutas_api),
         },
     )
 
@@ -1510,25 +1554,51 @@ def secure_login_view(request):
         username = (request.POST.get("username") or "").strip()
         password = request.POST.get("password") or ""
         username_value = username[:80]
+        user_lock_key = f"nc_login_lock_u:{username.lower()}"
+        user_attempts_key = f"nc_login_attempts_u:{username.lower()}"
+
+        user_lock_until = cache.get(user_lock_key) if username else None
+        if user_lock_until and user_lock_until > now_ts:
+            remaining = int(math.ceil(user_lock_until - now_ts))
+            mins, secs = divmod(remaining, 60)
+            tiempo_txt = f"{mins} min {secs} s" if mins > 0 else f"{secs} segundos"
+            return render(
+                request,
+                "gestion/login.html",
+                {
+                    "next": safe_next,
+                    "username_value": username_value,
+                    "is_locked": True,
+                    "error_message": (
+                        f"Demasiados intentos fallidos para esta cuenta. Por seguridad, el acceso está bloqueado "
+                        f"temporalmente durante {tiempo_txt}."
+                    ),
+                },
+                status=429,
+            )
 
         if not username or not password:
             error_message = "Debe ingresar su usuario y contraseña."
         elif len(username) < 3 or len(username) > 80 or not re.fullmatch(r"[A-Za-z0-9._@-]+", username):
             error_message = "El formato del usuario no es válido. Use solo letras, números o los símbolos . _ @ -"
         elif len(password) < 4 or len(password) > 128:
-            error_message = "La contraseña debe tener entre 4 y 128 caracteres."
+            error_message = "Usuario o contraseña incorrectos."
         else:
             user = authenticate(request, username=username, password=password)
             if user is not None and user.is_active:
                 cache.delete(attempts_key)
                 cache.delete(lock_key)
+                cache.delete(user_attempts_key)
+                cache.delete(user_lock_key)
                 login(request, user)
                 return redirect(safe_next)
 
-            attempts = int(cache.get(attempts_key) or 0) + 1
+            attempts = max(int(cache.get(attempts_key) or 0), int(cache.get(user_attempts_key) or 0)) + 1
             if attempts >= LOGIN_MAX_ATTEMPTS:
                 cache.set(lock_key, now_ts + LOGIN_LOCKOUT_SECONDS, timeout=LOGIN_LOCKOUT_SECONDS)
+                cache.set(user_lock_key, now_ts + LOGIN_LOCKOUT_SECONDS, timeout=LOGIN_LOCKOUT_SECONDS)
                 cache.delete(attempts_key)
+                cache.delete(user_attempts_key)
                 return render(
                     request,
                     "gestion/login.html",
@@ -1543,6 +1613,7 @@ def secure_login_view(request):
                     status=429,
                 )
             cache.set(attempts_key, attempts, timeout=LOGIN_WINDOW_SECONDS)
+            cache.set(user_attempts_key, attempts, timeout=LOGIN_WINDOW_SECONDS)
             restantes = LOGIN_MAX_ATTEMPTS - attempts
             error_message = (
                 f"Usuario o contraseña incorrectos. Le queda{'n' if restantes != 1 else ''} "
@@ -1572,11 +1643,13 @@ def secure_logout_view(request):
 
 
 def csrf_failure_view(request, reason=""):
-    """Si caduca el token de seguridad del formulario de acceso, redirige limpiamente en lugar de mostrar 403."""
+    """Si caduca el token de seguridad del formulario, redirige limpiamente en lugar de mostrar 403."""
     messages.warning(
         request,
-        "Por seguridad, la sesión del formulario caducó. Ingrese sus credenciales nuevamente.",
+        "Por seguridad, la sesión del formulario caducó. Intente enviar nuevamente.",
     )
+    if request.user.is_authenticated:
+        return redirect("dashboard")
     return redirect("login")
 
 

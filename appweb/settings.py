@@ -3,15 +3,27 @@ Django settings for appweb project.
 """
 
 import os
+import sys
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-SECRET_KEY = 'django-insecure-vi6!pnkns!*90%(v4iq%mady#^5#zvq*r11c(k&6q^qku$_-c$'
+TESTING = "test" in sys.argv
+
+SECRET_KEY = os.environ.get(
+    "DJANGO_SECRET_KEY",
+    "django-insecure-vi6!pnkns!*90%(v4iq%mady#^5#zvq*r11c(k&6q^qku$_-c$",
+)
 
 DEBUG = os.environ.get("DJANGO_DEBUG", "False").lower() == "true"
 
-ALLOWED_HOSTS = ["*"]
+ALLOWED_HOSTS = [
+    "gestion-transporte-california.onrender.com",
+    ".onrender.com",
+    "localhost",
+    "127.0.0.1",
+    "testserver",
+]
 
 CSRF_TRUSTED_ORIGINS = [
     "https://gestion-transporte-california.onrender.com",

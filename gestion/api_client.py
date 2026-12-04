@@ -12,6 +12,8 @@ from .models import Dispatch, Driver, Incident, Route, Shift, Stop, Vehicle
 
 
 def _api_request(method, path, payload=None, use_django_key=True, timeout=4.0):
+    if getattr(settings, "TESTING", False):
+        return False, "testing"
     base_url = getattr(settings, "TRANSPORTE_API_BASE_URL", "http://127.0.0.1:8080/api/v1").rstrip("/")
     url = f"{base_url}/{path.lstrip('/')}"
     api_key = (
@@ -230,7 +232,7 @@ def obtener_posiciones_en_vivo():
 
 def obtener_resumen_telemetria():
     """Consulta en vivo el Microservicio de Telemetría Inteligente, ETA Dinámico y Detección de Anomalías."""
-    ok, data = _api_request("GET", "telemetria/resumen", use_django_key=False, timeout=2.5)
+    ok, data = _api_request("GET", "telemetria/resumen", use_django_key=True, timeout=2.5)
     if ok and isinstance(data, dict):
         return {
             "online": True,
@@ -384,6 +386,8 @@ def sincronizar_desde_api(user=None):
     Sincroniza automáticamente rutas, paraderos, unidades, conductores, turnos
     e incidencias desde transporte-api (Neon PostgreSQL) hacia Django.
     """
+    if getattr(settings, "TESTING", False):
+        return False, []
     ok, data = _api_request("GET", "integraciones/django/sincronizacion", timeout=4.0)
     if not ok or not isinstance(data, dict):
         return False, []
