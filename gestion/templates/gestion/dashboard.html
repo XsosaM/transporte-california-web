@@ -151,9 +151,14 @@
             </div>
             <p class="panel-subtitle mb-0 mt-1">Procesamiento desacoplado de ventana deslizante GPS, factor de tráfico por hora punta en Trujillo y agrupación de demanda por paradero.</p>
         </div>
-        <a href="https://transporte-california-api.onrender.com/api/telemetria/resumen" target="_blank" class="btn btn-outline-secondary btn-sm">
-            <i class="bi bi-braces"></i> Ver JSON del Microservicio
-        </a>
+        <div class="d-flex gap-2">
+            <a href="{% url 'telemetria_status' %}" class="btn btn-success btn-sm">
+                <i class="bi bi-activity me-1"></i> Abrir Monitor
+            </a>
+            <a href="https://transporte-california-api.onrender.com/api/telemetria/resumen" target="_blank" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-braces"></i> Ver JSON
+            </a>
+        </div>
     </div>
 
     <div class="row g-2 mb-3">

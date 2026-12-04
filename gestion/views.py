@@ -363,6 +363,40 @@ def live_api_state(request):
 
 
 @login_required
+def telemetria_status_view(request):
+    """Apartado dedicado al monitoreo en tiempo real del Microservicio de Telemetría Inteligente."""
+    import time as _time
+    t0 = _time.perf_counter()
+    telemetria = obtener_resumen_telemetria()
+    latencia_ms = round((_time.perf_counter() - t0) * 1000)
+    posiciones = obtener_posiciones_en_vivo()
+    pasajeros = obtener_pasajeros_esperando()
+    context = {
+        "telemetria_ms": telemetria,
+        "latencia_ms": latencia_ms,
+        "live_positions_count": len(posiciones),
+        "live_passengers_count": len(pasajeros),
+        "api_online": telemetria.get("online", False),
+    }
+    return render(request, "gestion/telemetria.html", context)
+
+
+def telemetria_status_api(request):
+    """Endpoint JSON interno para refrescar cada 3s la vista dedicada del Microservicio."""
+    import time as _time
+    t0 = _time.perf_counter()
+    telemetria = obtener_resumen_telemetria()
+    latencia_ms = round((_time.perf_counter() - t0) * 1000)
+    return JsonResponse(
+        {
+            "telemetria_ms": telemetria,
+            "latencia_ms": latencia_ms,
+            "checked_at": timezone.localtime(timezone.now()).strftime("%H:%M:%S"),
+        }
+    )
+
+
+@login_required
 def fleet_list(request):
     return _record_list(
         request,

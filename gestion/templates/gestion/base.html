@@ -603,10 +603,10 @@
                 </nav>
 
 
-                <div class="nav-section-label">Análisis y Seguridad</div>
+                <div class="nav-section-label">Microservicios y Seguridad</div>
                 <nav class="nav flex-column gap-1">
-                    <a class="nav-link {% if request.resolver_match.url_name == 'reports' %}active{% endif %}" href="{% url 'reports' %}">
-                        <i class="bi bi-bar-chart-line"></i><span>Rentabilidad y Analítica</span>
+                    <a class="nav-link {% if request.resolver_match.url_name == 'telemetria_status' %}active{% endif %}" href="{% url 'telemetria_status' %}">
+                        <i class="bi bi-cpu"></i><span>Estado Microservicio</span>
                     </a>
                     <a class="nav-link {% if request.resolver_match.url_name == 'whatsapp_bot' %}active{% endif %}" href="{% url 'whatsapp_bot' %}">
                         <i class="bi bi-whatsapp"></i><span>Bot WhatsApp</span>

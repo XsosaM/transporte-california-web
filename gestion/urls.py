@@ -50,6 +50,8 @@ urlpatterns = [
     ),
     path("reportes/", views.reports_view, name="reports"),
     path("reportes/despachos.csv", views.export_report, name="export_report"),
+    path("telemetria/", views.telemetria_status_view, name="telemetria_status"),
+    path("api/telemetria/estado/", views.telemetria_status_api, name="telemetria_status_api"),
     path("viaje-seguro/", views.viaje_seguro_view, name="viaje_seguro_index"),
     path("viaje-seguro/<str:placa>/", views.viaje_seguro_view, name="viaje_seguro"),
     path("bot-whatsapp/", views.whatsapp_bot_view, name="whatsapp_bot"),
