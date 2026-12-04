@@ -603,16 +603,10 @@
                 </nav>
 
 
-                <div class="nav-section-label">Microservicios y Seguridad</div>
+                <div class="nav-section-label">Microservicios</div>
                 <nav class="nav flex-column gap-1">
                     <a class="nav-link {% if request.resolver_match.url_name == 'telemetria_status' %}active{% endif %}" href="{% url 'telemetria_status' %}">
                         <i class="bi bi-cpu"></i><span>Estado Microservicio</span>
-                    </a>
-                    <a class="nav-link {% if request.resolver_match.url_name == 'whatsapp_bot' %}active{% endif %}" href="{% url 'whatsapp_bot' %}">
-                        <i class="bi bi-whatsapp"></i><span>Bot WhatsApp</span>
-                    </a>
-                    <a class="nav-link {% if 'viaje_seguro' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'viaje_seguro_index' %}" target="_blank">
-                        <i class="bi bi-shield-check"></i><span>Viaje Seguro</span>
                     </a>
                 </nav>
             </div>
