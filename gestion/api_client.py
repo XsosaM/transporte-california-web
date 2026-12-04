@@ -645,10 +645,14 @@ def sincronizar_desde_api(user=None):
                 disp_obj.save()
 
     # 5. Sincronizar Incidencias reportadas desde la App / API hacia Django
+    # Limpiar alertas automáticas antiguas de telemetría (IDs >= 900000) para no ensuciar el listado
+    Incident.objects.filter(location__regex=r"\[APP-(9\d{5}|1\d{6})\]").delete()
     incidencias_api = data.get("incidencias") or []
     if reporter:
         for inc in incidencias_api:
             inc_django_id = int(inc.get("incidencia_django_id") or 0)
+            if inc_django_id >= 900000:
+                continue
             activa = bool(inc.get("activa", True))
             cat = inc.get("categoria") or "other"
             if cat not in dict(Incident.Category.choices):
