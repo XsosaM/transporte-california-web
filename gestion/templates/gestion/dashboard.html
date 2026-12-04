@@ -113,9 +113,6 @@
                         <button type="button" class="btn btn-outline-secondary" id="btn-map-sat">
                             <i class="bi bi-globe-americas"></i> Satélite
                         </button>
-                        <button type="button" class="btn btn-outline-secondary" id="btn-map-osm">
-                            OSM
-                        </button>
                     </div>
                     <a href="{% url 'routes_list' %}" class="btn btn-outline-secondary btn-sm">Ver rutas</a>
                 </div>
@@ -311,11 +308,6 @@ if (typeof L === 'undefined') {
         maxZoom: 20,
         attribution: "&copy; Google Satellite"
     });
-    const layerOsm = L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-        maxZoom: 19,
-        subdomains: "abcd",
-        attribution: "&copy; OpenStreetMap &copy; CARTO"
-    });
 
     // Activar Google Maps por defecto
     layerGoogle.addTo(map);
@@ -324,19 +316,17 @@ if (typeof L === 'undefined') {
     // Selector de capas
     const btnGoogle = document.getElementById("btn-map-google");
     const btnSat = document.getElementById("btn-map-sat");
-    const btnOsm = document.getElementById("btn-map-osm");
 
     function switchLayer(newLayer, activeBtn) {
         map.removeLayer(activeLayer);
         newLayer.addTo(map);
         activeLayer = newLayer;
-        [btnGoogle, btnSat, btnOsm].forEach(b => b && b.classList.remove("active"));
+        [btnGoogle, btnSat].forEach(b => b && b.classList.remove("active"));
         if (activeBtn) activeBtn.classList.add("active");
     }
 
     if (btnGoogle) btnGoogle.addEventListener("click", () => switchLayer(layerGoogle, btnGoogle));
     if (btnSat) btnSat.addEventListener("click", () => switchLayer(layerSat, btnSat));
-    if (btnOsm) btnOsm.addEventListener("click", () => switchLayer(layerOsm, btnOsm));
 
     // Forzar redibujado de tamaño para asegurar que nunca se quede en gris
     setTimeout(() => map.invalidateSize(), 150);
