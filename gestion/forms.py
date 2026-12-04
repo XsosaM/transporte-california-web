@@ -44,11 +44,23 @@ class VehicleForm(StyledModelForm):
 
 
 class DriverForm(StyledModelForm):
+    app_password = forms.CharField(
+        label="Contraseña de acceso (app)",
+        required=False,
+        widget=forms.PasswordInput(
+            render_value=False,
+            attrs={"placeholder": "Asigna o cambia la clave para TruxiGo Conductor"},
+        ),
+        help_text="Déjalo vacío para mantener la contraseña actual del conductor.",
+    )
+
     class Meta:
         model = Driver
         fields = [
             "document_number",
             "full_name",
+            "app_username",
+            "app_password",
             "phone",
             "license_number",
             "license_expiry",
@@ -56,6 +68,9 @@ class DriverForm(StyledModelForm):
             "notes",
         ]
         widgets = {
+            "app_username": forms.TextInput(
+                attrs={"placeholder": "ej. carlos.vasquez@nuevocalifornia.pe"}
+            ),
             "license_expiry": forms.DateInput(),
             "notes": forms.Textarea(attrs={"rows": 3}),
         }

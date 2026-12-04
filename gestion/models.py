@@ -58,6 +58,13 @@ class Driver(models.Model):
 
     document_number = models.CharField("DNI", max_length=12, unique=True)
     full_name = models.CharField("nombre completo", max_length=120)
+    app_username = models.CharField(
+        "usuario o correo (app)",
+        max_length=120,
+        blank=True,
+        default="",
+        help_text="Correo o usuario que la empresa asigna al conductor para iniciar sesión en TruxiGo Conductor.",
+    )
     phone = models.CharField("teléfono", max_length=20, blank=True)
     license_number = models.CharField("número de brevete", max_length=30, unique=True)
     license_expiry = models.DateField("vencimiento del brevete")

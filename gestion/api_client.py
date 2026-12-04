@@ -144,6 +144,8 @@ def sincronizar_unidad_con_api(vehicle):
 def sincronizar_conductor_con_api(driver):
     if not driver:
         return False
+    app_username = (getattr(driver, "app_username", "") or "").strip()
+    app_password = getattr(driver, "_app_password", None) or None
     payload = {
         "documentNumber": driver.document_number,
         "fullName": driver.full_name,
@@ -151,6 +153,8 @@ def sincronizar_conductor_con_api(driver):
         "licenseNumber": driver.license_number,
         "licenseExpiry": driver.license_expiry.isoformat() if driver.license_expiry else None,
         "status": driver.status,
+        "appUsername": app_username or None,
+        "appPassword": app_password,
     }
     ok, _ = _api_request("POST", "integraciones/django/conductores", payload=payload)
     return ok
@@ -509,6 +513,7 @@ def sincronizar_desde_api(user=None):
         lic_num = (c.get("numero_licencia") or f"Q{dni}").strip()
         lic_venc_str = str(c.get("licencia_vencimiento") or "2027-12-31")[:10]
         tel = (c.get("telefono") or "").strip()
+        app_user = (c.get("app_username") or "").strip()[:120]
 
         drv_obj = Driver.objects.filter(document_number=dni).first()
         if not drv_obj:
@@ -517,6 +522,7 @@ def sincronizar_desde_api(user=None):
             drv_obj = Driver.objects.create(
                 document_number=dni[:12],
                 full_name=full_name[:120],
+                app_username=app_user,
                 phone=tel[:20],
                 license_number=lic_num[:30],
                 license_expiry=date.fromisoformat(lic_venc_str),
@@ -524,6 +530,8 @@ def sincronizar_desde_api(user=None):
             )
         else:
             drv_obj.full_name = full_name[:120]
+            if app_user:
+                drv_obj.app_username = app_user
             drv_obj.phone = tel[:20]
             drv_obj.license_expiry = date.fromisoformat(lic_venc_str)
             drv_obj.status = status

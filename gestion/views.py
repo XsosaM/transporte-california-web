@@ -205,6 +205,8 @@ def _record_form(request, *, model, form_class, section, url_prefix, pk=None):
                 if instance.status == Incident.Status.RESOLVED
                 else None
             )
+        if isinstance(instance, Driver):
+            instance._app_password = (form.cleaned_data.get("app_password") or "").strip()
         try:
             with transaction.atomic():
                 instance.save()
@@ -451,12 +453,13 @@ def drivers_list(request):
         section="Conductores",
         columns=[
             ("Conductor", "full_name"),
+            ("Usuario / Correo App", "app_username"),
             ("DNI", "document_number"),
             ("Brevete", "license_number"),
             ("Vencimiento", "license_expiry"),
             ("Estado", "get_operational_status"),
         ],
-        search_fields=["full_name", "document_number", "license_number"],
+        search_fields=["full_name", "app_username", "document_number", "license_number"],
         url_prefix="drivers",
     )
 
