@@ -1381,7 +1381,7 @@ def truxigo_pwa_colaborativo(request):
 
 @csrf_exempt
 def truxigo_pwa_pasajero_esperando(request):
-    """Proxy mismo-origen para reportar/retirar presencia de pasajero iOS esperando en el mapa del conductor."""
+    """Proxy mismo-origen para reportar/retirar presencia anónima de pasajero iOS esperando."""
     import urllib.request
     from django.conf import settings
 
@@ -1390,7 +1390,10 @@ def truxigo_pwa_pasajero_esperando(request):
 
     if request.method == "POST":
         try:
-            raw_body = request.body or b"{}"
+            body_data = json.loads((request.body or b"{}").decode("utf-8"))
+            if isinstance(body_data, dict):
+                body_data["nombre"] = "Pasajero esperando"
+            raw_body = json.dumps(body_data).encode("utf-8")
             req = urllib.request.Request(
                 f"{base}/unidades/pasajeros-esperando",
                 data=raw_body,
@@ -1422,5 +1425,200 @@ def truxigo_pwa_pasajero_esperando(request):
             return JsonResponse({"ok": False, "error": str(exc)}, status=502)
 
     return JsonResponse({"ok": False, "error": "Método no permitido"}, status=405)
+
+
+# ==============================================================================
+# SEGURIDAD DE ACCESO (ANTI FUERZA BRUTA, VALIDACIÓN Y PÁGINAS DE ERROR LIMPIAS)
+# ==============================================================================
+LOGIN_MAX_ATTEMPTS = 5
+LOGIN_LOCKOUT_SECONDS = 300  # 5 minutos de bloqueo temporal
+LOGIN_WINDOW_SECONDS = 600   # Ventana de 10 minutos
+
+
+def _client_ip(request):
+    forwarded = request.META.get("HTTP_X_FORWARDED_FOR")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return (request.META.get("REMOTE_ADDR") or "unknown").strip()
+
+
+def _safe_next_url(request, candidate):
+    """Valida que `next` sea una ruta interna real y existente (evita 404 y open-redirect)."""
+    from django.urls import Resolver404, resolve
+    from django.utils.http import url_has_allowed_host_and_scheme
+
+    if not candidate:
+        return reverse("dashboard")
+    candidate = candidate.strip()
+    if not url_has_allowed_host_and_scheme(
+        url=candidate,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        return reverse("dashboard")
+    path_only = candidate.split("?", 1)[0].split("#", 1)[0]
+    if not path_only.startswith("/") or path_only in ("/acceso/", "/login/", "/salir/", "/logout/"):
+        return reverse("dashboard")
+    try:
+        resolve(path_only)
+        return candidate
+    except Resolver404:
+        return reverse("dashboard")
+
+
+def secure_login_view(request):
+    """Inicio de sesión con protección contra fuerza bruta, validación de entrada y redirección segura."""
+    import re
+    import time as time_mod
+    from django.contrib.auth import authenticate, login
+    from django.core.cache import cache
+
+    if request.user.is_authenticated:
+        return redirect("dashboard")
+
+    raw_next = request.POST.get("next") or request.GET.get("next") or "/"
+    safe_next = _safe_next_url(request, raw_next)
+
+    ip = _client_ip(request)
+    lock_key = f"nc_login_lock:{ip}"
+    attempts_key = f"nc_login_attempts:{ip}"
+
+    lock_until = cache.get(lock_key)
+    now_ts = time_mod.time()
+    if lock_until and lock_until > now_ts:
+        remaining = int(math.ceil(lock_until - now_ts))
+        mins, secs = divmod(remaining, 60)
+        tiempo_txt = f"{mins} min {secs} s" if mins > 0 else f"{secs} segundos"
+        return render(
+            request,
+            "gestion/login.html",
+            {
+                "next": safe_next,
+                "is_locked": True,
+                "error_message": (
+                    f"Demasiados intentos fallidos. Por seguridad, el acceso está bloqueado "
+                    f"temporalmente durante {tiempo_txt}."
+                ),
+            },
+            status=429,
+        )
+
+    error_message = None
+    username_value = ""
+
+    if request.method == "POST":
+        username = (request.POST.get("username") or "").strip()
+        password = request.POST.get("password") or ""
+        username_value = username[:80]
+
+        if not username or not password:
+            error_message = "Debe ingresar su usuario y contraseña."
+        elif len(username) < 3 or len(username) > 80 or not re.fullmatch(r"[A-Za-z0-9._@-]+", username):
+            error_message = "El formato del usuario no es válido. Use solo letras, números o los símbolos . _ @ -"
+        elif len(password) < 4 or len(password) > 128:
+            error_message = "La contraseña debe tener entre 4 y 128 caracteres."
+        else:
+            user = authenticate(request, username=username, password=password)
+            if user is not None and user.is_active:
+                cache.delete(attempts_key)
+                cache.delete(lock_key)
+                login(request, user)
+                return redirect(safe_next)
+
+            attempts = int(cache.get(attempts_key) or 0) + 1
+            if attempts >= LOGIN_MAX_ATTEMPTS:
+                cache.set(lock_key, now_ts + LOGIN_LOCKOUT_SECONDS, timeout=LOGIN_LOCKOUT_SECONDS)
+                cache.delete(attempts_key)
+                return render(
+                    request,
+                    "gestion/login.html",
+                    {
+                        "next": safe_next,
+                        "is_locked": True,
+                        "error_message": (
+                            "Ha superado el límite de 5 intentos fallidos. Por seguridad, "
+                            "el acceso quedó bloqueado temporalmente por 5 minutos."
+                        ),
+                    },
+                    status=429,
+                )
+            cache.set(attempts_key, attempts, timeout=LOGIN_WINDOW_SECONDS)
+            restantes = LOGIN_MAX_ATTEMPTS - attempts
+            error_message = (
+                f"Usuario o contraseña incorrectos. Le queda{'n' if restantes != 1 else ''} "
+                f"{restantes} intento{'s' if restantes != 1 else ''} antes del bloqueo temporal."
+            )
+
+    return render(
+        request,
+        "gestion/login.html",
+        {
+            "next": safe_next,
+            "username_value": username_value,
+            "error_message": error_message,
+            "is_locked": False,
+        },
+    )
+
+
+def secure_logout_view(request):
+    """Cierre de sesión limpio compatible con POST y GET (evita error 405)."""
+    from django.contrib.auth import logout
+
+    if request.user.is_authenticated:
+        logout(request)
+        messages.info(request, "Sesión cerrada correctamente.")
+    return redirect("login")
+
+
+def csrf_failure_view(request, reason=""):
+    """Si caduca el token de seguridad del formulario de acceso, redirige limpiamente en lugar de mostrar 403."""
+    messages.warning(
+        request,
+        "Por seguridad, la sesión del formulario caducó. Ingrese sus credenciales nuevamente.",
+    )
+    return redirect("login")
+
+
+def custom_404_view(request, exception=None):
+    """Nunca muestra páginas 404 técnicas: redirige al acceso si no hay sesión o muestra aviso limpio."""
+    if not request.user.is_authenticated:
+        return redirect("login")
+    return render(
+        request,
+        "gestion/error_page.html",
+        {
+            "error_title": "Página no encontrada",
+            "error_message": "La sección que buscó no existe o cambió de ubicación. Puede volver al panel principal.",
+        },
+        status=404,
+    )
+
+
+def custom_403_view(request, exception=None):
+    if not request.user.is_authenticated:
+        return redirect("login")
+    return render(
+        request,
+        "gestion/error_page.html",
+        {
+            "error_title": "Acceso restringido",
+            "error_message": "No cuenta con permisos para ver esta sección.",
+        },
+        status=403,
+    )
+
+
+def custom_500_view(request):
+    return render(
+        request,
+        "gestion/error_page.html",
+        {
+            "error_title": "Ocurrió un inconveniente temporal",
+            "error_message": "El sistema encontró una interrupción momentánea. Intente regresar al panel principal.",
+        },
+        status=500,
+    )
+
 
 

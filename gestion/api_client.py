@@ -368,7 +368,7 @@ def obtener_pasajeros_esperando(ruta_id=None):
         normalizados.append({
             "pasajeroKey": p.get("pasajeroKey") or "",
             "rutaId": p.get("rutaId"),
-            "nombre": p.get("nombre") or "Pasajero",
+            "nombre": "Pasajero esperando",
             "paraderoCercano": p.get("paraderoNombre") or p.get("paraderoCercano") or "—",
             "latitud": float(lat),
             "longitud": float(lng),

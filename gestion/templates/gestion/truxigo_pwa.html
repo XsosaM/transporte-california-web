@@ -892,13 +892,12 @@
                     })
                 });
             } else {
-                const nombre = window.__truxigoDisplayName || ('Pasajero iOS #' + sessionKey.slice(-4).toUpperCase());
                 await fetch('/truxigo/api/pasajero-esperando/', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         pasajeroKey: sessionKey,
-                        nombre,
+                        nombre: 'Pasajero esperando',
                         rutaId: selRutaId,
                         letra: selLetra,
                         lat: userLat,

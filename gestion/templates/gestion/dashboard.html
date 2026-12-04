@@ -474,11 +474,15 @@ if (typeof L === 'undefined') {
             el.innerHTML = `<div class="empty-state"><i class="bi bi-person"></i>No hay pasajeros esperando.</div>`;
             return;
         }
-        el.innerHTML = passengers.map((p) => `
+        el.innerHTML = passengers.map((p) => {
+            const cant = Number(p.cantidad || 1);
+            const etiqueta = cant > 1 ? `${cant} pasajeros esperando` : "Pasajero esperando";
+            return `
             <div class="passenger-row">
-                <span><i class="bi bi-person text-secondary me-1"></i>${esc(p.nombre)}</span>
+                <span><i class="bi bi-person text-secondary me-1"></i>${etiqueta}</span>
                 <span class="text-secondary small">${esc(p.paraderoCercano)}</span>
-            </div>`).join("");
+            </div>`;
+        }).join("");
     }
 
     function render(positions, passengers) {
@@ -488,7 +492,10 @@ if (typeof L === 'undefined') {
         syncMarkers(busMarkers, positions, (b) => String(b.viajeId || b.placa), (b) => b.lat, (b) => b.lng, busIcon,
             (b) => `<strong>🚌 ${esc(b.placa)}</strong><br>${esc(b.conductorNombre)}<br><span class="text-secondary">${esc(b.velocidadKmh)} km/h · ${esc(b.proximoParadero)}</span>`);
         syncMarkers(passengerMarkers, passengers, (p) => p.pasajeroKey, (p) => p.latitud, (p) => p.longitud, passengerIcon,
-            (p) => `<strong>🙋 ${esc(p.nombre)}</strong><br><span class="text-secondary">${esc(p.paraderoCercano)}</span>`);
+            (p) => {
+                const cant = Number(p.cantidad || 1);
+                return `<strong>🙋 ${cant > 1 ? cant + ' pasajeros esperando' : 'Pasajero esperando'}</strong><br><span class="text-secondary">${esc(p.paraderoCercano)}</span>`;
+            });
 
         const pts = positions.map((b) => [b.lat, b.lng]).concat(passengers.map((p) => [p.latitud, p.longitud]));
         if (!fitted && pts.length) {

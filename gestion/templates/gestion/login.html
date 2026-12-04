@@ -88,6 +88,20 @@
             border-color: var(--nc-primary);
             box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.15);
         }
+        .input-group .form-control {
+            border-right: 0;
+        }
+        .btn-toggle-pass {
+            border: 1px solid #cbd5e1;
+            border-left: 0;
+            background: #ffffff;
+            color: #64748b;
+            border-radius: 0 8px 8px 0;
+        }
+        .btn-toggle-pass:hover {
+            color: var(--nc-primary);
+            background: #f8fafc;
+        }
         .btn-submit {
             background-color: var(--nc-primary);
             border: none;
@@ -98,9 +112,13 @@
             font-size: 0.93rem;
             transition: background-color 0.15s ease;
         }
-        .btn-submit:hover {
+        .btn-submit:hover:not(:disabled) {
             background-color: var(--nc-primary-hover);
             color: #ffffff;
+        }
+        .btn-submit:disabled {
+            background-color: #94a3b8;
+            cursor: not-allowed;
         }
         .login-footer {
             padding: 1rem 2rem;
@@ -123,38 +141,96 @@
     </div>
 
     <div class="login-body">
-        {% if form.errors %}
+        {% if messages %}
+            {% for msg in messages %}
+                <div class="alert alert-{% if msg.tags == 'error' %}danger{% elif msg.tags == 'warning' %}warning{% else %}info{% endif %} py-2 px-3 small rounded-3 mb-3" role="alert">
+                    <i class="bi bi-shield-exclamation me-1"></i>{{ msg }}
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        {% if error_message %}
+            <div class="alert {% if is_locked %}alert-warning{% else %}alert-danger{% endif %} py-2 px-3 small rounded-3 mb-3" role="alert">
+                <i class="bi {% if is_locked %}bi-lock-fill{% else %}bi-exclamation-circle-fill{% endif %} me-1"></i>
+                {{ error_message }}
+            </div>
+        {% elif form.errors %}
             <div class="alert alert-danger py-2 px-3 small rounded-3 mb-3" role="alert">
+                <i class="bi bi-exclamation-circle-fill me-1"></i>
                 Usuario o contraseña incorrectos. Por favor, verifique sus credenciales.
             </div>
         {% endif %}
 
-        <form method="post" action="{% url 'login' %}">
+        <form method="post" action="{% url 'login' %}" id="nc-login-form" autocomplete="on" novalidate>
             {% csrf_token %}
             <input type="hidden" name="next" value="{{ next|default:'/' }}">
 
             <div class="mb-3">
                 <label class="form-label" for="id_username">Usuario</label>
-                <input type="text" name="username" autofocus autocapitalize="none" autocomplete="username"
-                       maxlength="150" required class="form-control" id="id_username" placeholder="Ingrese su usuario">
+                <input type="text" name="username" value="{{ username_value|default:'' }}" autofocus autocapitalize="none"
+                       autocomplete="username" maxlength="80" minlength="3" pattern="[A-Za-z0-9._@-]+"
+                       required {% if is_locked %}disabled{% endif %}
+                       class="form-control" id="id_username" placeholder="Ingrese su usuario">
             </div>
 
             <div class="mb-4">
                 <label class="form-label" for="id_password">Contraseña</label>
-                <input type="password" name="password" autocomplete="current-password"
-                       required class="form-control" id="id_password" placeholder="Ingrese su contraseña">
+                <div class="input-group">
+                    <input type="password" name="password" autocomplete="current-password"
+                           maxlength="128" minlength="4" required {% if is_locked %}disabled{% endif %}
+                           class="form-control" id="id_password" placeholder="Ingrese su contraseña">
+                    <button type="button" class="btn btn-toggle-pass" id="btn-toggle-pass" title="Mostrar u ocultar contraseña" {% if is_locked %}disabled{% endif %}>
+                        <i class="bi bi-eye" id="toggle-pass-icon"></i>
+                    </button>
+                </div>
             </div>
 
-            <button type="submit" class="btn btn-submit w-100">
-                Iniciar Sesión
+            <button type="submit" class="btn btn-submit w-100" id="btn-login-submit" {% if is_locked %}disabled{% endif %}>
+                {% if is_locked %}
+                    <i class="bi bi-lock-fill me-1"></i> Acceso bloqueado temporalmente
+                {% else %}
+                    Iniciar Sesión
+                {% endif %}
             </button>
         </form>
     </div>
 
     <div class="login-footer">
-        <div>Trujillo, Perú · Central de Operaciones</div>
+        <div><i class="bi bi-shield-lock text-success me-1"></i>Protegido contra intentos fallidos · Trujillo, Perú</div>
         <div class="mt-1 text-muted">Acceso restringido para personal autorizado</div>
     </div>
 </div>
+
+<script>
+(function () {
+    const toggleBtn = document.getElementById("btn-toggle-pass");
+    const passInput = document.getElementById("id_password");
+    const icon = document.getElementById("toggle-pass-icon");
+    if (toggleBtn && passInput && icon) {
+        toggleBtn.addEventListener("click", function () {
+            const isPwd = passInput.type === "password";
+            passInput.type = isPwd ? "text" : "password";
+            icon.className = isPwd ? "bi bi-eye-slash" : "bi bi-eye";
+        });
+    }
+
+    const form = document.getElementById("nc-login-form");
+    const userInput = document.getElementById("id_username");
+    const submitBtn = document.getElementById("btn-login-submit");
+    if (form && userInput && passInput && submitBtn) {
+        form.addEventListener("submit", function (e) {
+            userInput.value = userInput.value.trim();
+            if (!userInput.value || !passInput.value) {
+                e.preventDefault();
+                userInput.reportValidity();
+                if (userInput.value) passInput.reportValidity();
+                return;
+            }
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Verificando...';
+        });
+    }
+})();
+</script>
 </body>
 </html>

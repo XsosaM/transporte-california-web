@@ -9,9 +9,25 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 SECRET_KEY = 'django-insecure-vi6!pnkns!*90%(v4iq%mady#^5#zvq*r11c(k&6q^qku$_-c$'
 
-DEBUG = True
+DEBUG = os.environ.get("DJANGO_DEBUG", "False").lower() == "true"
 
 ALLOWED_HOSTS = ["*"]
+
+CSRF_TRUSTED_ORIGINS = [
+    "https://gestion-transporte-california.onrender.com",
+    "http://127.0.0.1:8000",
+    "http://localhost:8000",
+]
+CSRF_FAILURE_VIEW = "gestion.views.csrf_failure_view"
+
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_AGE = 28800  # 8 horas de turno operativo
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = "DENY"
+WHITENOISE_USE_FINDERS = True
 
 INSTALLED_APPS = [
     'gestion',
